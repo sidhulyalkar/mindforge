@@ -3,8 +3,6 @@ using UnityEngine;
 
 namespace LuckySeven
 {
-    public enum AnimalSense { None, Wind, Root }
-
     // Wire format is the existing Mindforge neural_event.v2 schema. This is derived evidence,
     // never raw EEG. JsonUtility ignores unneeded fields rather than granting authority to them.
     [Serializable]
