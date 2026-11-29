@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using UnityEngine;
 using UnityEngine.SceneManagement;
+using TarodevController;
 
 namespace LuckySeven
 {
@@ -17,6 +18,14 @@ namespace LuckySeven
             public AnimalSense Required;
             public bool Retained;
         }
+        private sealed class Gate
+        {
+            public GameObject Object;
+            public SpriteRenderer Renderer;
+            public Collider2D Collider;
+            public AnimalSense Required;
+            public bool RetainedOpen;
+        }
         private sealed class Seed
         {
             public GameObject Object;
@@ -25,15 +34,21 @@ namespace LuckySeven
 
         private static Sprite square, disc;
         private readonly List<Bridge> bridges = new List<Bridge>();
+        private readonly List<Gate> gates = new List<Gate>();
         private readonly List<Seed> seeds = new List<Seed>();
         private Rigidbody2D body;
+        private PlayerController motor;
+        private ScriptableStats motorStats;
+        private Transform eyeVisual, tailVisual;
         private GameObject squirrel;
         private Camera view;
         private AnimalSense sense = AnimalSense.None;
         private bool live, finished;
         private int collected;
-        private float jumpQueuedAt = -100f, lastGroundAt = -100f, facing = 1;
+        private float facing = 1;
         private const int SolidLayer = 8;
+        private const int PlayerLayer = 9;
+        private const int GateLayer = 10;
 
         private void Awake()
         {
@@ -99,6 +114,21 @@ namespace LuckySeven
             bridges.Add(new Bridge {
                 Object = obj, Renderer = obj.GetComponent<SpriteRenderer>(),
                 Collider = obj.GetComponent<BoxCollider2D>(), Required = required
+            });
+
+            // A real gameplay barrier prevents an extended glide from simply
+            // skipping the BCI-required world-state decision.
+            var veil = Shape(name + " sense veil", new Vector2(center, 0.8f),
+                new Vector2(0.33f, 19f),
+                required == AnimalSense.Wind
+                    ? new Color(0.27f, 0.88f, 0.96f, 0.8f)
+                    : new Color(0.74f, 0.51f, 0.98f, 0.8f), false, 3);
+            veil.layer = GateLayer;
+            gates.Add(new Gate {
+                Object = veil,
+                Renderer = veil.GetComponent<SpriteRenderer>(),
+                Collider = veil.AddComponent<BoxCollider2D>(),
+                Required = required
             });
         }
 
@@ -167,21 +197,43 @@ namespace LuckySeven
             squirrel = Shape("Flying squirrel", new Vector2(-10.7f, -1.5f),
                 new Vector2(0.8f, 0.84f), new Color(0.85f, 0.74f, 0.64f), true, 8);
             body = squirrel.AddComponent<Rigidbody2D>();
-            body.gravityScale = 2.2f;
+            // Tarodev motor owns gravity shaping and all horizontal velocity.
+            // Rigidbody gravity must be zero to avoid competing fall forces.
+            body.gravityScale = 0f;
+            squirrel.layer = PlayerLayer;
             body.freezeRotation = true;
             body.collisionDetectionMode = CollisionDetectionMode2D.Continuous;
             var capsule = squirrel.AddComponent<CapsuleCollider2D>();
             capsule.size = new Vector2(0.95f, 1.0f);
+            motorStats = ScriptableObject.CreateInstance<ScriptableStats>();
+            motorStats.PlayerLayer = (1 << PlayerLayer) | (1 << GateLayer);
+            motorStats.SnapInput = true;
+            motorStats.MaxSpeed = 6.7f;
+            motorStats.Acceleration = 55f;
+            motorStats.GroundDeceleration = 75f;
+            motorStats.AirDeceleration = 25f;
+            motorStats.JumpPower = 10.8f;
+            motorStats.FallAcceleration = 30f;
+            motorStats.MaxFallSpeed = 16f;
+            motorStats.GrounderDistance = 0.10f;
+            motorStats.CoyoteTime = 0.15f;
+            motorStats.JumpBuffer = 0.16f;
+            motorStats.GlideFallAcceleration = 11f;
+            motorStats.GlideMaxFallSpeed = 3.4f;
+            motor = squirrel.AddComponent<PlayerController>();
+            motor.Configure(motorStats);
 
             // Features are children so they travel with the animal.
             var tail = Shape("Fluffy tail", Vector2.zero, new Vector2(0.6f, 0.48f),
                 new Color(0.67f, 0.55f, 0.5f), true, 6);
             tail.transform.SetParent(squirrel.transform, false);
             tail.transform.localPosition = new Vector3(-0.68f, -0.1f, 0);
+            tailVisual = tail.transform;
             var eye = Shape("Big bright eye", Vector2.zero, new Vector2(0.16f, 0.21f),
                 new Color(0.1f, 0.13f, 0.19f), true, 10);
             eye.transform.SetParent(squirrel.transform, false);
             eye.transform.localPosition = new Vector3(0.22f, 0.2f, 0);
+            eyeVisual = eye.transform;
             UpdateBridges();
         }
 
@@ -216,6 +268,23 @@ namespace LuckySeven
                 c.a = active ? 1f : bridge.Retained ? 0.55f : 0.17f;
                 bridge.Renderer.color = c;
             }
+
+            // Portals and floors are separate. Blocking portals ensure that a
+            // perfect glide cannot bypass a sense decision.
+            foreach (Gate gate in gates)
+            {
+                bool unlocked = gate.Required == sense;
+                bool inside = squirrel != null
+                    && Mathf.Abs(squirrel.transform.position.x - gate.Object.transform.position.x) < 0.55f;
+                bool open = unlocked || (inside && gate.RetainedOpen);
+                gate.RetainedOpen = open;
+                gate.Collider.enabled = !open;
+                Color color = gate.Required == AnimalSense.Wind
+                    ? new Color(0.27f, 0.88f, 0.96f)
+                    : new Color(0.74f, 0.51f, 0.98f);
+                color.a = open ? 0.1f : 0.63f;
+                gate.Renderer.color = color;
+            }
         }
 
         private void Update()
@@ -248,16 +317,25 @@ namespace LuckySeven
                 }
                 if (collected == 7 && Vector2.Distance(squirrel.transform.position,
                     new Vector2(25.2f, -1.5f)) < 1.45f)
+                {
                     finished = true;
+                    motor.enabled = false;
+                    body.velocity = Vector2.zero;
+                }
                 if (squirrel.transform.position.y < -9f)
                 {
                     squirrel.transform.position = new Vector3(
                         squirrel.transform.position.x < 1 ? -10.7f :
                         squirrel.transform.position.x < 11 ? 4f :
                         squirrel.transform.position.x < 21 ? 14f : 23f, -1.2f, 0);
-                    body.velocity = Vector2.zero;
+                    motor.ResetMotion();
                 }
             }
+            if (motor != null && Mathf.Abs(motor.FrameInput.x) > 0.1f)
+                facing = Mathf.Sign(motor.FrameInput.x);
+            squirrel.GetComponent<SpriteRenderer>().flipX = facing < 0;
+            if (eyeVisual != null) eyeVisual.localPosition = new Vector3(0.22f * facing, 0.2f, 0);
+            if (tailVisual != null) tailVisual.localPosition = new Vector3(-0.68f * facing, -0.1f, 0);
             Vector3 c = view.transform.position;
             Vector3 target = new Vector3(
                 Mathf.Clamp(squirrel.transform.position.x + facing * 1.9f, -7f, 22.5f),
@@ -265,28 +343,9 @@ namespace LuckySeven
             view.transform.position = Vector3.Lerp(c, target, 1f - Mathf.Exp(-5f * Time.deltaTime));
         }
 
-        private void FixedUpdate()
+        private void OnDestroy()
         {
-            if (finished) { body.velocity = Vector2.zero; return; }
-            float direction = Input.GetKey(KeyCode.A) || Input.GetKey(KeyCode.LeftArrow) ? -1 :
-                Input.GetKey(KeyCode.D) || Input.GetKey(KeyCode.RightArrow) ? 1 : 0;
-            if (direction != 0) facing = direction;
-            bool grounded = Physics2D.OverlapBox(
-                (Vector2)squirrel.transform.position + Vector2.down * 0.57f,
-                new Vector2(0.54f, 0.11f), 0, 1 << SolidLayer) != null;
-            if (grounded) lastGroundAt = Time.time;
-            Vector2 velocity = body.velocity;
-            velocity.x = direction * 6.3f;
-            if (Time.time - jumpQueuedAt < 0.14f && Time.time - lastGroundAt < 0.11f)
-            {
-                velocity.y = 10.6f;
-                jumpQueuedAt = -100f;
-                lastGroundAt = -100f;
-            }
-            bool glide = !grounded && Input.GetKey(KeyCode.Space) && velocity.y < 0;
-            body.gravityScale = glide ? 0.62f : 2.2f;
-            if (glide) velocity.y = Mathf.Max(velocity.y, -3.2f);
-            body.velocity = velocity;
+            if (motorStats != null) Destroy(motorStats);
         }
 
         private void OnGUI()
@@ -303,7 +362,7 @@ namespace LuckySeven
                 "Sense: " + sense + (live ? "   |   LIVE EEG (unqualified)" : "   |   KEYBOARD DEMO (not EEG)"), style);
             GUI.Label(new Rect(27, 84, Screen.width - 54, 46),
                 live ? "A/D move, SPACE jump/glide. Neural decisions: Wind/Root."
-                     : "A/D move, SPACE jump/glide, 1 Wind, 2 Root.", style);
+                     : "A/D move, SPACE jump/glide, 1 Wind, 2 Root. Find all seven seeds.", style);
             if (finished)
             {
                 GUI.Box(new Rect(Screen.width / 2f - 190, Screen.height / 2f - 65, 380, 130),
