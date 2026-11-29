@@ -49,6 +49,9 @@ namespace LuckySeven
         private const int SolidLayer = 8;
         private const int PlayerLayer = 9;
         private const int GateLayer = 10;
+        public int TotalSeeds { get { return seeds.Count; } }
+        public int PortalCount { get { return gates.Count; } }
+        public int CollectedSeeds { get { return collected; } }
 
         private void Awake()
         {
@@ -90,6 +93,7 @@ namespace LuckySeven
         {
             var obj = new GameObject(name);
             obj.transform.position = at;
+            obj.transform.SetParent(transform, true);
             obj.transform.localScale = new Vector3(size.x, size.y, 1);
             var render = obj.AddComponent<SpriteRenderer>();
             render.sprite = Sprite(round);
@@ -157,6 +161,7 @@ namespace LuckySeven
             var cameraObject = new GameObject("Camera");
             view = cameraObject.AddComponent<Camera>();
             cameraObject.tag = "MainCamera";
+            cameraObject.transform.SetParent(transform, true);
             view.orthographic = true;
             view.orthographicSize = 5.7f;
             view.backgroundColor = new Color(0.08f, 0.16f, 0.24f);
@@ -167,9 +172,9 @@ namespace LuckySeven
             Ground("Mossy island", 4, -2.85f, 4.0f, new Color(0.41f, 0.62f, 0.45f));
             Ground("Fern lookout", 14, -2.85f, 4.0f, new Color(0.41f, 0.62f, 0.45f));
             Ground("Home branch", 24, -2.85f, 4.5f, new Color(0.43f, 0.66f, 0.48f));
-            MakeBridge("Wind bridge A", -1, AnimalSense.Wind);  // x=-4 to 2
-            MakeBridge("Root bridge B", 9, AnimalSense.Root);   // x=6 to 12
-            MakeBridge("Wind bridge C", 19, AnimalSense.Wind); // x=16 to 22
+            MakeBridge("Wind bridge A", -1, LuckyWorldRules.PortalSequence[0]);  // x=-4 to 2
+            MakeBridge("Root bridge B", 9, LuckyWorldRules.PortalSequence[1]);   // x=6 to 12
+            MakeBridge("Wind bridge C", 19, LuckyWorldRules.PortalSequence[2]); // x=16 to 22
 
             // Raised safe branches create a short optional vertical challenge.
             Ground("Acorn ledge", -6.3f, -0.7f, 2.0f, new Color(0.62f, 0.47f, 0.38f));
@@ -177,13 +182,13 @@ namespace LuckySeven
             Ground("Lookout shelf", 14.0f, -0.7f, 2.0f, new Color(0.62f, 0.47f, 0.38f));
 
             // Exactly seven seeds are required. Three demand an active sense.
-            MakeSeed(-10f, -1.4f);
-            MakeSeed(-6.3f, 0.1f);
-            MakeSeed(-1f, -1.4f, AnimalSense.Wind);
-            MakeSeed(4.2f, 0.1f);
-            MakeSeed(9f, -1.4f, AnimalSense.Root);
-            MakeSeed(19f, -1.4f, AnimalSense.Wind);
-            MakeSeed(24f, -1.4f);
+            MakeSeed(-10f, -1.4f, LuckyWorldRules.SeedSequence[0]);
+            MakeSeed(-6.3f, 0.1f, LuckyWorldRules.SeedSequence[1]);
+            MakeSeed(-1f, -1.4f, LuckyWorldRules.SeedSequence[2]);
+            MakeSeed(4.2f, 0.1f, LuckyWorldRules.SeedSequence[3]);
+            MakeSeed(9f, -1.4f, LuckyWorldRules.SeedSequence[4]);
+            MakeSeed(19f, -1.4f, LuckyWorldRules.SeedSequence[5]);
+            MakeSeed(24f, -1.4f, LuckyWorldRules.SeedSequence[6]);
 
             foreach (float x in new float[] { -12f, -7f, 3f, 13f, 23f, 27f })
                 MakeTree(x, 2.8f, 8f);
@@ -212,7 +217,9 @@ namespace LuckySeven
             motorStats.Acceleration = 55f;
             motorStats.GroundDeceleration = 75f;
             motorStats.AirDeceleration = 25f;
-            motorStats.JumpPower = 10.8f;
+            // Enough headroom for the 2.15m raised-ledges; manual jump-height audit
+            // still required in the Unity Editor.
+            motorStats.JumpPower = 12.3f;
             motorStats.FallAcceleration = 30f;
             motorStats.MaxFallSpeed = 16f;
             motorStats.GrounderDistance = 0.10f;
@@ -261,7 +268,7 @@ namespace LuckySeven
                 if (active) bridge.Retained = false;
                 else if (supporting && bridge.Collider.enabled) bridge.Retained = true;
                 else if (!supporting) bridge.Retained = false;
-                bridge.Collider.enabled = active || bridge.Retained;
+                bridge.Collider.enabled = LuckyWorldRules.KeepFloorSolid(active, supporting, bridge.Retained);
                 Color c = bridge.Required == AnimalSense.Wind
                     ? new Color(0.21f, 0.76f, 0.85f)
                     : new Color(0.68f, 0.53f, 0.94f);
@@ -276,7 +283,7 @@ namespace LuckySeven
                 bool unlocked = gate.Required == sense;
                 bool inside = squirrel != null
                     && Mathf.Abs(squirrel.transform.position.x - gate.Object.transform.position.x) < 0.55f;
-                bool open = unlocked || (inside && gate.RetainedOpen);
+                bool open = LuckyWorldRules.KeepGateOpen(unlocked, inside, gate.RetainedOpen);
                 gate.RetainedOpen = open;
                 gate.Collider.enabled = !open;
                 Color color = gate.Required == AnimalSense.Wind
@@ -306,7 +313,7 @@ namespace LuckySeven
             {
                 foreach (Seed seed in seeds)
                 {
-                    if (seed.Object == null || (seed.Required != AnimalSense.None && seed.Required != sense))
+                    if (seed.Object == null || !LuckyWorldRules.CanCollect(seed.Required, sense))
                         continue;
                     if ((seed.Object.transform.position - squirrel.transform.position).sqrMagnitude < 0.65f)
                     {
@@ -315,7 +322,7 @@ namespace LuckySeven
                         collected++;
                     }
                 }
-                if (collected == 7 && Vector2.Distance(squirrel.transform.position,
+                if (LuckyWorldRules.CanFinish(collected) && Vector2.Distance(squirrel.transform.position,
                     new Vector2(25.2f, -1.5f)) < 1.45f)
                 {
                     finished = true;
@@ -357,7 +364,7 @@ namespace LuckySeven
             style.normal.textColor = new Color(0.99f, 0.96f, 0.84f);
             GUI.Box(new Rect(15, 15, Mathf.Min(530, Screen.width - 30), 120), "");
             GUI.Label(new Rect(27, 19, Screen.width - 54, 33),
-                "LUCKY SEVEN  |  Seeds " + collected + "/7", style);
+                "LUCKY SEVEN  |  Seeds " + collected + "/" + LuckyWorldRules.TargetSeedCount, style);
             GUI.Label(new Rect(27, 51, Screen.width - 54, 34),
                 "Sense: " + sense + (live ? "   |   LIVE EEG (unqualified)" : "   |   KEYBOARD DEMO (not EEG)"), style);
             GUI.Label(new Rect(27, 84, Screen.width - 54, 46),
