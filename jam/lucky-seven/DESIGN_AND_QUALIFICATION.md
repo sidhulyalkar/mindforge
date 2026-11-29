@@ -12,7 +12,7 @@ This is a stylized *umwelt* game about sensing as an animal, not a claim to deco
 
 | Animal | Embodied movement | World interpretation | Candidate neural decision | Scope |
 |---|---|---|---|---|
-| Japanese dwarf flying squirrel | Sprint, branch vault, controlled glide, tail pitch | Wind lanes vs bark paths | Wind / Root | **Jam's one complete playable hero** |
+| Japanese dwarf flying squirrel | Sprint, branch vault, controlled glide, tail pitch | Wind lanes vs bark paths | Wind / Root | **First showcase hero** |
 | Newt | Walk, swim, cling, slip through roots | Water currents vs chemical trails | Flow / Trace | First expansion |
 | Naked mole rat | Dig, turn, squeeze, communal push | Substrate vibration vs scent-route cues | Tunnel / Colony | First expansion |
 | Jumping spider | Precision leaps, tethering | Near depth targets vs safe anchor routes | Leap map / Anchor | Future |
@@ -84,21 +84,21 @@ For a real study log: participant pseudonym, headset montage, display refresh, t
 - **Accessibility:** reduced motion option, flicker-free jam mode, readable contrast, gamepad mapping, no penalty for an abstained neural choice.
 - **Ablation:** compare a manually selected route, a replayed route (explicitly not EEG), and qualified live EEG to quantify extra latency/frustration and enjoyment.
 
-## Jam execution
+## Post-jam showcase development (updated November 29, 2026)
 
-| Date (Pacific) | Deliverable | Hard gate |
+The official 2026 Unity Game Jam closed on **November 14, 2026**. The earlier target schedule was historical and was not evidence that a playable or eligible build shipped. Focus now shifts to a self-contained itch.io/portfolio showcase, with an independently validated native BCI demonstration.
+
+| Stage | Deliverable | Qualification |
 |---|---|---|
-| Nov 6 | Project created, squirrel greybox, seven seeds, two sense bridges | Unity import and play |
-| Nov 7 | Squirrel feel, gliding, landing, camera, safe perch UX | all seven reachable; no bypass |
-| Nov 8 | Art silhouette, tree layers, effects, minimal instruction | coherent 15-second first impression |
-| Nov 9 | Better Wind/Root route puzzles, deterministic seed and respawn logic | playtest 3 complete runs |
-| Nov 10 | WebGL browser build and small screen layout | run on itch-style iframe |
-| Nov 11 | Sound, pause, credits, tutorial, reduced-motion options | accessibility check |
-| Nov 12 | Freeze features, hardening and regression | green manual/automated matrix |
-| Nov 13 | Package and upload, provenance, AI-use disclosure | link can be played without installer |
-| Nov 14 at 4 AM PST | Submission closes | no post-deadline changes |
+| D0 (current source) | Tarodev MIT locomotion, squirrel glide adapter, independent animal-sense portals, seven-seed blueprint, Unity test cases | code committed, Unity tests **not observed** |
+| D1 | Unity 2022.3 cold import / compile / generated scene | no console errors, repeatable Editor tests |
+| D2 | Complete keyboard route, three sense gates, seven seeds, reliable respawn | playtest video and 3 consecutive completions |
+| D3 | Character art, forest detail, visual language, audio, accessibility | player can recognize both modes without relying on color alone |
+| D4 | Browser build hosted directly on itch.io or portfolio | tested in real browser, no headset/sidecar needed |
+| D5 | Physical SSVEP/evidence-gated native mode | measured device timing, authentic live signals, controlled negatives |
+| D6 | Newt or mole-rat vertical slice | share motor/ability contracts, not forced identical locomotion |
 
-**Scope cuts if necessary:** next animals, voiced narration, procedural worlds, randomized levels, scoreboards, passive affect inference and imagined speech. A single lovely squirrel level with one meaningful neural affordance is a stronger jam entry than seven half-built species.
+A cute, challenging squirrel game with measured BCI functionality is the first product milestone. Do not expand to seven animals before D4.
 
 ## Documentation and asset integrity
 
