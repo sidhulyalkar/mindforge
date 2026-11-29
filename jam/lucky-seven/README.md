@@ -8,7 +8,7 @@
 
 1. Open this directory itself as a **separate project** in Unity 2022.3.62f3 (the version currently pinned by Mindforge), not the parent `unity/` directory.
 2. Choose **Tools > Lucky Seven > Create Playable Prototype Scene**.
-3. Open `Assets/Scenes/LuckySeven.unity`, then press **Play**.
+3. Open `Assets/Scenes/LuckySeven.unity`, select **Assets/Settings/SquirrelMovement.asset** to tune the proven controller's movement parameters in the Inspector, then press **Play**.
 4. Install **WebGL Build Support** in Unity Hub, then use **Tools > Lucky Seven > Build WebGL Demo** and test `Build/WebGL` via a local HTTP server before packaging for itch.io.
 5. Move with **A/D** or arrow keys, **Space** to jump or hold to glide on descent, **1** for Wind and **2** for Root, **R** to restart after winning. The seven golden dots are collectible; the glowing nest at the far right opens on 7/7.
 

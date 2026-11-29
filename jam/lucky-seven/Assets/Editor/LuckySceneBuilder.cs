@@ -5,6 +5,7 @@ using System;
 using System.IO;
 using UnityEngine;
 using UnityEngine.SceneManagement;
+using TarodevController;
 
 namespace LuckySeven.Editor
 {
@@ -15,7 +16,19 @@ namespace LuckySeven.Editor
         {
             Scene scene = EditorSceneManager.NewScene(NewSceneSetup.EmptyScene, NewSceneMode.Single);
             GameObject game = new GameObject("Lucky Seven - Game");
-            game.AddComponent<LuckyGlade>();
+            var level = game.AddComponent<LuckyGlade>();
+            // Editable movement tuning: the next scene generation reuses this asset.
+            if (!AssetDatabase.IsValidFolder("Assets/Settings"))
+                AssetDatabase.CreateFolder("Assets", "Settings");
+            const string presetPath = "Assets/Settings/SquirrelMovement.asset";
+            var preset = AssetDatabase.LoadAssetAtPath<ScriptableStats>(presetPath);
+            if (preset == null)
+            {
+                preset = ScriptableObject.CreateInstance<ScriptableStats>();
+                LuckyMovementPresets.ApplySquirrel(preset);
+                AssetDatabase.CreateAsset(preset, presetPath);
+            }
+            level.ConfigureMovement(preset);
             if (!AssetDatabase.IsValidFolder("Assets/Scenes"))
                 AssetDatabase.CreateFolder("Assets", "Scenes");
             EditorSceneManager.SaveScene(scene, "Assets/Scenes/LuckySeven.unity");

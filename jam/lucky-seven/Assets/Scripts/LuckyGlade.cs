@@ -38,6 +38,7 @@ namespace LuckySeven
         private readonly List<Seed> seeds = new List<Seed>();
         private Rigidbody2D body;
         private PlayerController motor;
+        [SerializeField] private ScriptableStats movementPreset;
         private ScriptableStats motorStats;
         private Transform eyeVisual, tailVisual;
         private GameObject squirrel;
@@ -52,6 +53,13 @@ namespace LuckySeven
         public int TotalSeeds { get { return seeds.Count; } }
         public int PortalCount { get { return gates.Count; } }
         public int CollectedSeeds { get { return collected; } }
+
+        // Scene builder assigns an editable serialized asset. PlayMode tests can
+        // instantiate this component without assets and use stable defaults.
+        public void ConfigureMovement(ScriptableStats preset)
+        {
+            movementPreset = preset;
+        }
 
         private void Awake()
         {
@@ -210,23 +218,12 @@ namespace LuckySeven
             body.collisionDetectionMode = CollisionDetectionMode2D.Continuous;
             var capsule = squirrel.AddComponent<CapsuleCollider2D>();
             capsule.size = new Vector2(0.95f, 1.0f);
-            motorStats = ScriptableObject.CreateInstance<ScriptableStats>();
+            motorStats = movementPreset == null
+                ? ScriptableObject.CreateInstance<ScriptableStats>()
+                : Instantiate(movementPreset);
+            if (movementPreset == null) LuckyMovementPresets.ApplySquirrel(motorStats);
+            // This is a collision-query ignore mask (player + vertical portals).
             motorStats.PlayerLayer = (1 << PlayerLayer) | (1 << GateLayer);
-            motorStats.SnapInput = true;
-            motorStats.MaxSpeed = 6.7f;
-            motorStats.Acceleration = 55f;
-            motorStats.GroundDeceleration = 75f;
-            motorStats.AirDeceleration = 25f;
-            // Enough headroom for the 2.15m raised-ledges; manual jump-height audit
-            // still required in the Unity Editor.
-            motorStats.JumpPower = 12.3f;
-            motorStats.FallAcceleration = 30f;
-            motorStats.MaxFallSpeed = 16f;
-            motorStats.GrounderDistance = 0.10f;
-            motorStats.CoyoteTime = 0.15f;
-            motorStats.JumpBuffer = 0.16f;
-            motorStats.GlideFallAcceleration = 11f;
-            motorStats.GlideMaxFallSpeed = 3.4f;
             motor = squirrel.AddComponent<PlayerController>();
             motor.Configure(motorStats);
 
