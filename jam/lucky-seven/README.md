@@ -14,6 +14,19 @@
 
 The project generates colored geometric placeholder art at runtime. Movement is powered by a **pinned MIT-licensed Tarodev Ultimate 2D Controller** fork: coyote time, jump buffering, acceleration and ground detection are existing, proven upstream code. The small local extension implements squirrel gliding and reset handling. Our authored geometry, seven-seed objectives and BCI sense locks are separate. See `OPEN_SOURCE_INTEGRATION.md` and `Assets/Scripts/Vendor/Tarodev/PROVENANCE.md` for exact licenses and origin. Engine compilation and game feel remain to be measured.
 
+## Reproducible Unity qualification
+
+On a Mac with Unity installed:
+
+```bash
+cd jam/lucky-seven
+./tools/qualify.sh
+# With WebGL Build Support installed:
+BUILD_WEBGL=1 ./tools/qualify.sh
+```
+
+The script generates the scene, runs EditMode and PlayMode suites, refuses missing or failing reports, and optionally builds WebGL. Reports are written to ignored `Build/Reports`. `UNITY_EDITOR=/path/to/Unity` overrides the default editor location. These tests have **not yet been executed on an actual Unity installation** in this branch.
+
 ## Mode and BCI truth table
 
 | Mode | Availability | What it proves |
