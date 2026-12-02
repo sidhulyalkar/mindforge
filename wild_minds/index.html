@@ -1,0 +1,82 @@
+<!doctype html>
+<html lang="en">
+<head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Wild Minds | Canopy Crossing</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#101e20;color:#f3f0d8;font:16px system-ui,sans-serif}main{max-width:1050px;margin:24px auto;padding:0 16px}h1{margin:0;font-size:clamp(24px,4vw,36px)}p{line-height:1.5;color:#c7d8c9}canvas{display:block;width:100%;aspect-ratio:16/9;background:#203c39;border:1px solid #56786a;border-radius:12px}button{font:inherit;color:inherit;background:#293f39;border:1px solid #789587;border-radius:8px;padding:10px 14px;cursor:pointer}button[aria-pressed=true]{background:#48634b;border-color:#f4ca7a}button:focus-visible{outline:3px solid #f4ca7a}button:disabled{opacity:.45;cursor:not-allowed}.bar{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin:12px 0}.status{min-height:1.5em}small{color:#b4c7b9}kbd{background:#304842;padding:2px 5px;border-radius:4px}
+</style></head>
+<body><main><h1>Wild Minds: Canopy Crossing</h1><p><strong>Controller prototype · simulated selection only · no EEG or flashing stimuli.</strong> Choose a route at a resting branch, then leap and glide toward the nest.</p>
+<div class="bar"><button id="ridge" aria-pressed="true">1 · Ridge route</button><button id="hollow" aria-pressed="false">2 · Hollow route</button><button id="lift" aria-pressed="false">L · Prepare lift</button><button id="restart">Restart</button></div>
+<canvas id="scene" width="960" height="540" aria-label="Flying squirrel canopy platforming game"></canvas>
+<p id="status" class="status" role="status" aria-live="polite"></p>
+<p><kbd>A</kbd>/<kbd>D</kbd> or arrows: move · <kbd>Space</kbd>: jump, hold while falling to glide · <kbd>1</kbd>/<kbd>2</kbd>: route · <kbd>L</kbd>: prepare one extra lift · <kbd>R</kbd>: restart. Route changes require a common resting branch. Keyboard controls only in this prototype.</p>
+<small>Gold leaf markers indicate the selected path. Faint branches are unavailable in the current route. No scores or actions are presented as brain measurements.</small>
+</main><script>
+"use strict";
+const canvas=document.getElementById("scene"),ctx=canvas.getContext("2d"),status=document.getElementById("status");
+const controls={ridge:document.getElementById("ridge"),hollow:document.getElementById("hollow"),lift:document.getElementById("lift")};
+const platforms=[
+ {x:0,w:220,y:405,route:0},{x:315,w:185,y:327,route:1},{x:315,w:190,y:444,route:2},
+ {x:600,w:205,y:378,route:0},{x:900,w:185,y:300,route:1},{x:910,w:185,y:420,route:2},
+ {x:1190,w:200,y:370,route:0},{x:1480,w:185,y:292,route:1},{x:1490,w:185,y:414,route:2},
+ {x:1770,w:300,y:357,route:0}
+];
+const keys=new Set(),movement=new Set(["KeyA","KeyD","ArrowLeft","ArrowRight","Space"]);
+const W=960,H=540,worldW=2070,step=1/120;
+const p={x:75,y:405,vx:0,vy:0,ground:0,energy:1.25,lift:false,face:1};
+let route=1,checkpoint=0,camera=0,won=false,falls=0,gliding=false,notice="",lastStatus="";
+function say(s){notice=s}
+function resting(){return p.ground!==null&&platforms[p.ground].route===0&&!won}
+function choose(n){if(!resting()){say("Choose a route on a common resting branch.");return}route=n;say(n===1?"Ridge route selected.":"Hollow route selected.")}
+function prepare(){if(!resting()){say("Prepare lift on a common resting branch.");return}p.lift=!p.lift;say(p.lift?"Lift prepared for the next jump.":"Lift cancelled.")}
+function respawn(){const b=platforms[checkpoint];p.x=b.x+Math.min(75,b.w/2);p.y=b.y;p.vx=0;p.vy=0;p.ground=checkpoint;p.energy=1.25;p.lift=false;gliding=false}
+function reset(){route=1;checkpoint=0;falls=0;won=false;keys.clear();respawn();camera=0;say("Reach the nest. Choose your route.")}
+function jump(){if(won||p.ground===null)return;p.vy=p.lift?-540:-460;p.lift=false;p.ground=null;p.energy=1.25;say("Hold jump while descending to glide.")}
+function keydown(e){if(movement.has(e.code)&&e.target.tagName!=="BUTTON"){e.preventDefault();keys.add(e.code);if(e.code==="Space"&&!e.repeat)jump()}if(e.repeat)return;switch(e.code){case"Digit1":choose(1);break;case"Digit2":choose(2);break;case"KeyL":prepare();break;case"KeyR":reset();break}}
+window.addEventListener("keydown",keydown);window.addEventListener("keyup",e=>keys.delete(e.code));window.addEventListener("blur",()=>keys.clear());document.addEventListener("visibilitychange",()=>keys.clear());
+controls.ridge.onclick=()=>{choose(1);controls.ridge.blur()};controls.hollow.onclick=()=>{choose(2);controls.hollow.blur()};controls.lift.onclick=()=>{prepare();controls.lift.blur()};document.getElementById("restart").onclick=e=>{reset();e.currentTarget.blur()};
+function active(b){return b.route===0||b.route===route}
+function tick(dt){
+ if(won)return;
+ const d=Number(keys.has("KeyD")||keys.has("ArrowRight"))-Number(keys.has("KeyA")||keys.has("ArrowLeft"));
+ if(d)p.face=d;
+ const desired=d*260,accel=p.ground===null?1050:1800;
+ p.vx+=Math.max(-accel*dt,Math.min(accel*dt,desired-p.vx));
+ p.x=Math.max(12,Math.min(worldW-12,p.x+p.vx*dt));
+ if(p.ground!==null){const b=platforms[p.ground];if(p.x<b.x+4||p.x>b.x+b.w-4)p.ground=null}
+ gliding=p.ground===null&&p.vy>0&&keys.has("Space")&&p.energy>0;
+ if(p.ground===null){
+  const oldY=p.y;
+  if(gliding){p.energy=Math.max(0,p.energy-dt);p.vy=Math.min(95,p.vy+250*dt)}else p.vy+=1050*dt;
+  p.y+=p.vy*dt;
+  if(p.vy>=0){for(let i=0;i<platforms.length;i++){const b=platforms[i];if(active(b)&&oldY<=b.y&&p.y>=b.y&&p.x>=b.x+4&&p.x<=b.x+b.w-4){p.y=b.y;p.vy=0;p.ground=i;p.energy=1.25;gliding=false;if(b.route===0)checkpoint=i;break}}}
+ }
+ if(p.y>H+95){falls++;respawn();say("Back at the last resting branch. Try another route.")}
+ if(p.ground===platforms.length-1&&p.x>1930){won=true;keys.clear();p.vx=0;say("Nest reached! Restart to explore a different route.")}
+ camera+=(Math.max(0,Math.min(worldW-W,p.x-W*.35))-camera)*Math.min(1,dt*7);
+}
+function ellipse(x,y,rx,ry,color){ctx.fillStyle=color;ctx.beginPath();ctx.ellipse(x,y,rx,ry,0,0,Math.PI*2);ctx.fill()}
+function draw(){
+ const sky=ctx.createLinearGradient(0,0,0,H);sky.addColorStop(0,"#153e40");sky.addColorStop(1,"#99b185");ctx.fillStyle=sky;ctx.fillRect(0,0,W,H);
+ ellipse(770,85,62,62,"#e9dfaf");
+ for(let layer=0;layer<3;layer++){const off=camera*(.12+layer*.13);for(let i=-2;i<10;i++){const x=i*155-(off%155),y=160+((i+20)*37%100);ctx.fillStyle=["#52786a","#356452","#244b42"][layer];ctx.fillRect(x+65,y,22+layer*8,H-y);ellipse(x+76,y,98-layer*10,82-layer*9,ctx.fillStyle)}}
+ ctx.save();ctx.translate(-camera,0);
+ for(const b of platforms){
+  ctx.save();ctx.globalAlpha=active(b)?1:.17;ctx.fillStyle="#5e4433";ctx.fillRect(b.x,b.y,b.w,24);ctx.fillStyle="#749354";ctx.fillRect(b.x,b.y-5,b.w,7);
+  for(let i=15;i<b.w-8;i+=32){ellipse(b.x+i,b.y+13,5,2,"#9b7550");}
+  if(b.route!==0){ellipse(b.x+b.w/2,b.y-12,8,5,"#e8cd83");}
+  else{ctx.fillStyle="#d4e3ab";ctx.fillRect(b.x+8,b.y-22,3,20);ellipse(b.x+13,b.y-22,9,4,"#d4e3ab");}
+  ctx.restore();
+ }
+ ellipse(1950,348,32,10,"#9d7450");ellipse(1950,343,22,7,"#5b4737");ellipse(1944,338,5,6,"#e5d4a2");ellipse(1956,338,5,6,"#e5d4a2");
+ ctx.save();ctx.translate(p.x,p.y-15);ctx.scale(p.face,1);
+ ellipse(-20,-4,19,8,"#976748");if(gliding){ellipse(0,2,25,8,"#c09a6b");ellipse(-2,0,18,5,"#edd9a9")}ellipse(0,0,15,12,"#bd895e");ellipse(9,-10,12,10,"#d7ac7c");ellipse(5,-18,4,6,"#b57e55");ellipse(17,-11,3,3,"#1b2524");ellipse(19,-4,4,3,"#edcc9f");ctx.restore();ctx.restore();
+ ctx.fillStyle="#172a2acc";ctx.fillRect(12,12,300,65);ctx.fillStyle="#f5ebc7";ctx.font="15px system-ui";ctx.fillText((route===1?"RIDGE":"HOLLOW")+" · falls "+falls,24,35);ctx.fillText("Glide reserve",24,58);ctx.fillStyle="#4a6055";ctx.fillRect(131,47,160,12);ctx.fillStyle="#f1ce87";ctx.fillRect(131,47,160*p.energy/1.25,12);
+ if(won){ctx.fillStyle="#102424d9";ctx.fillRect(0,0,W,H);ctx.fillStyle="#fff0bd";ctx.textAlign="center";ctx.font="bold 34px system-ui";ctx.fillText("Home in the canopy",W/2,H/2);ctx.font="18px system-ui";ctx.fillText("Falls: "+falls+" · Press R to explore again",W/2,H/2+38);ctx.textAlign="start"}
+ const msg=notice||"Choose a route and leap.";if(msg!==lastStatus){status.textContent=msg;lastStatus=msg}
+ controls.ridge.disabled=!resting();controls.hollow.disabled=!resting();controls.lift.disabled=!resting();
+ controls.ridge.setAttribute("aria-pressed",String(route===1));controls.hollow.setAttribute("aria-pressed",String(route===2));controls.lift.setAttribute("aria-pressed",String(p.lift));
+}
+let last=null,acc=0;function frame(ms){if(last===null)last=ms;acc+=Math.min(.1,(ms-last)/1000);last=ms;while(acc>=step){tick(step);acc-=step}draw();requestAnimationFrame(frame)}
+reset();requestAnimationFrame(frame);
+</script></body></html>
